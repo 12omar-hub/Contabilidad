@@ -50,7 +50,8 @@ function norm(d){const B=DEF();d=d&&typeof d==='object'?d:{};
   if(k==='deu'||k==='pre')r.abonos=(Array.isArray(r.abonos)?r.abonos:[]).filter(b=>b&&typeof b==='object').map(b=>({...b,id:String(b.id||uid()),monto:+b.monto||0,f:okd(b.f)?b.f.slice(0,10):hoy()}));return r})});
  d.ini=d.ini&&typeof d.ini==='object'?d.ini:{};const L=Object.assign(B.L,d.L&&typeof d.L==='object'?d.L:{});
  ['fijos','cuentas','fuentes','cats'].forEach(k=>{L[k]=(Array.isArray(L[k])?L[k]:[]).map(String).filter(Boolean);if(!L[k].length)L[k]=DEF().L[k]});
- L.fm=L.fm&&typeof L.fm==='object'?L.fm:{};L.bolsillos=(Array.isArray(L.bolsillos)?L.bolsillos:[]).map(b=>typeof b==='string'?{n:b,m:0}:b).filter(b=>b&&b.n).map(b=>({n:String(b.n),m:+b.m||0}));d.L=L;return d}
+ L.fm=L.fm&&typeof L.fm==='object'?L.fm:{};L.bolsillos=(Array.isArray(L.bolsillos)?L.bolsillos:[]).map(b=>typeof b==='string'?{n:b,m:0}:b).filter(b=>b&&b.n).map(b=>({n:String(b.n),m:+b.m||0}));const used=new Set(Object.keys(d.ini).filter(c=>+d.ini[c]));KS.forEach(k=>d[k].forEach(r=>{[r.cuenta,r.de,r.a].forEach(c=>c&&used.add(String(c)));(r.abonos||[]).forEach(b=>b.cuenta&&used.add(String(b.cuenta)))}));used.forEach(c=>{if(!L.cuentas.includes(c))L.cuentas.push(c)});
+ d.L=L;return d}
 let S;try{S=norm(JSON.parse(ls(K)))}catch(e){lsSet('conta_dañado',ls(K)||'');S=norm()}
 function snap(){try{const old=ls(K);if(!old)return;const b=JSON.parse(ls(KB)||'[]'),d=hoy();if(b.length&&b[b.length-1].d===d)return;b.push({d,data:old});lsSet(KB,JSON.stringify(b.slice(-7)))}catch(e){}}
 const save=()=>{snap();if(!lsSet(K,JSON.stringify(S)))alert('No se pudo guardar (sin espacio o modo privado). Descarga una copia en Ajustes.');subirSoon()};
@@ -155,7 +156,7 @@ async function bajarNube(){try{const g=await gh('/gists/'+cloud().g),f=g.files[F
  if(confirm('Esto reemplaza lo que hay en este teléfono por la copia de la nube. ¿Continuar?')){S=norm(d);save();render()}}catch(e){alert('No se pudo restaurar: '+e.message)}}
 const desconectar=()=>{if(confirm('¿Desconectar la nube? Tus datos de este teléfono no se tocan.')){lsDel(KC);render()}};
 const lastSync=()=>{const t=+ls(KY);return t?new Date(t).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'nunca'};
-function gl(){const g=i=>$(i).value.split('\n').map(s=>s.trim()).filter(Boolean);const fm={},fj=g('#lf').map(t=>{const[n,m]=t.split(':'),v=+String(m||'').replace(/\D/g,'')||0;if(v)fm[n.trim()]=v;return n.trim()});S.L={fijos:fj,fm,cats:g('#lk'),cuentas:g('#lc'),fuentes:g('#ls'),bolsillos:g('#lb').map(s=>{const[n,m]=s.split(':');return{n:n.trim(),m:+String(m||'').replace(/\D/g,'')||0}})};save();alert('Listas guardadas');render()}
+function gl(){const g=i=>$(i).value.split('\n').map(s=>s.trim()).filter(Boolean);const fm={},fj=g('#lf').map(t=>{const[n,m]=t.split(':'),v=+String(m||'').replace(/\D/g,'')||0;if(v)fm[n.trim()]=v;return n.trim()});S.L={fijos:fj,fm,cats:g('#lk'),cuentas:g('#lc'),fuentes:g('#ls'),bolsillos:g('#lb').map(s=>{const[n,m]=s.split(':');return{n:n.trim(),m:+String(m||'').replace(/\D/g,'')||0}})};const pedidas=S.L.cuentas.slice();S=norm(S);const extra=S.L.cuentas.filter(c=>!pedidas.includes(c));save();alert(extra.length?'Listas guardadas. Estas cuentas se quedan porque tienen movimientos (si quieres quitarlas, primero elimina o cambia esos movimientos): '+extra.join(', '):'Listas guardadas');render()}
 /* ---- formularios ---- */
 const FD={ing:{n:'ingreso',F:[['f','Fecha (si es esperado: fecha del trabajo)','date'],['fuente','Fuente','sel','fuentes'],['estado','Estado','sel',['obtenido','esperado']],['quien','¿Quién te debe pagar? (cliente / patrón)','txt','','estado=esperado'],['fp','¿Para cuándo te pagan?','date','','estado=esperado'],['cuenta','Cuenta donde entra','sel','cuentas'],['monto','Monto','num'],['nota','Notas','txt']]},
  gas:{n:'gasto',F:[['f','Fecha','date'],['tipo','Tipo','sel',['Fijo','Inesperado']],['fijo','Gasto fijo','sel','fijos','tipo=Fijo'],['cat','Categoría','sel','cats','tipo=Inesperado'],['desc','Descripción','txt','','tipo=Inesperado'],['cuenta','Cuenta de donde sale','sel','cuentas'],['monto','Monto','num'],['nota','Notas','txt']]},
@@ -178,9 +179,14 @@ function form(k,id,pre){const D=FD[k],x=S[k].find(r=>r.id===id)||{f:mes===hoy().
  f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.monto=+d.monto;if(!(d.monto>0))return alert('Escribe un monto mayor a 0');
   if(k==='deu'||k==='pre'){d.mov=!!d.mov;d.abonos=ab}
   if(k==='tra'&&d.de===d.a)return alert('Elige cuentas distintas');
-  if(k==='ahr'&&!id&&d.tipo==='aporte'&&d.monto>disp(d.cuenta)&&!confirm('Esa cuenta solo tiene '+fmt(disp(d.cuenta))+' disponible. ¿Apartar igual?'))return;
+  if(k==='ahr'){const ah=(c,bo)=>S.ahr.filter(x=>x.id!==id&&(!c||x.cuenta===c)&&(!bo||x.bolsillo===bo)).reduce((t,x)=>t+(x.tipo==='retiro'?-1:1)*x.monto,0);
+   if(d.tipo==='retiro'){if(d.monto>ah(null,d.bolsillo))return alert('En "'+d.bolsillo+'" solo hay '+fmt(ah(null,d.bolsillo))+' ahorrado.');if(d.monto>ah(d.cuenta))return alert('En '+d.cuenta+' solo hay '+fmt(ah(d.cuenta))+' apartado.')}
+   else if(d.monto>saldo(d.cuenta)-ah(d.cuenta)&&!confirm('Esa cuenta solo tiene '+fmt(saldo(d.cuenta)-ah(d.cuenta))+' disponible. ¿Apartar igual?'))return}
+  if((k==='deu'||k==='pre')&&d.monto<sum(ab))return alert('El monto no puede ser menor a lo ya abonado ('+fmt(sum(ab))+').');
+  {const src=k==='tra'?d.de:d.cuenta;if(!id&&(k==='gas'||k==='tra'||(k==='pre'&&d.mov))&&d.monto>disp(src)&&!confirm('En '+src+' solo hay '+fmt(disp(src))+' disponible (sin contar lo apartado en ahorros). ¿Registrar igual?'))return}
+  
   d.id=id||uid();S[k]=S[k].filter(r=>r.id!==id).concat(d);save();close();mes=d.f.slice(0,7);render()}}
-function addAb(k,id){const x=S[k].find(r=>r.id===id),m=+$('#abm').value||rest(x);if(m<=0)return;x.abonos=(x.abonos||[]).concat({id:uid(),f:$('#abf').value||hoy(),monto:m,cuenta:$('#abc').value});save();render();form(k,id)}
+function addAb(k,id){const x=S[k].find(r=>r.id===id),m=+$('#abm').value||rest(x);if(m<=0)return;if(m>rest(x))return alert('Solo faltan '+fmt(rest(x))+'.');{const cu=$('#abc').value;if(k==='deu'&&m>disp(cu)&&!confirm('En '+cu+' solo hay '+fmt(disp(cu))+' disponible. ¿Registrar el pago igual?'))return}x.abonos=(x.abonos||[]).concat({id:uid(),f:$('#abf').value||hoy(),monto:m,cuenta:$('#abc').value});save();render();form(k,id)}
 function delAb(k,id,b){const x=S[k].find(r=>r.id===id);x.abonos=x.abonos.filter(r=>r.id!==b);save();render();form(k,id)}
 /* ---- copias ---- */
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
@@ -196,3 +202,5 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(tab==='aju
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
+
+
