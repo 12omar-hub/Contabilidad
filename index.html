@@ -37,7 +37,9 @@ input,select,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 <header id="hd"><button id="pv">‹</button><b id="mt"></b><button id="nx">›</button></header>
 <main id="m"></main><button class="fab" id="fab">+</button><nav id="nav"></nav><div id="md"></div><div id="ts"></div>
 <script>
+const APP_V='v4.13';window.alert=m=>{try{toast(String(m),0,0,9000)}catch(e){}};
 const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const LSOK=(()=>{try{localStorage.setItem('conta_t','1');localStorage.removeItem('conta_t');return true}catch(e){return false}})();
 const K='conta_v1',KB='conta_bk',KL='conta_lb',KS=['ing','gas','deu','pre','tra','ahr'],uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5),MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const $=s=>document.querySelector(s),esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const p2=n=>String(n).padStart(2,'0'),ymd=n=>{const d=new Date(Date.now()+n*864e5);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())},hoy=()=>ymd(0);
@@ -54,8 +56,8 @@ function norm(d){const B=DEF();d=d&&typeof d==='object'?d:{};
  d.L=L;return d}
 let S;try{S=norm(JSON.parse(ls(K)))}catch(e){lsSet('conta_dañado',ls(K)||'');S=norm()}
 function snap(){try{const old=ls(K);if(!old)return;const b=JSON.parse(ls(KB)||'[]'),d=hoy();if(b.length&&b[b.length-1].d===d)return;b.push({d,data:old});lsSet(KB,JSON.stringify(b.slice(-7)))}catch(e){}}
-const save=()=>{snap();if(!lsSet(K,JSON.stringify(S)))alert('No se pudo guardar (sin espacio o modo privado). Descarga una copia en Ajustes.');subirSoon()};
-function toast(m,b,fn){const t=$('#ts');t.innerHTML=`<div class="toast"><span>${m}</span>${b?`<button>${b}</button>`:''}</div>`;if(b)t.querySelector('button').onclick=()=>{t.innerHTML='';fn()};clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',6000)}
+let lastOk=0;const save=()=>{snap();const ok=lsSet(K,JSON.stringify(S));if(ok)lastOk=Date.now();subirSoon();return ok};
+function toast(m,b,fn,ms){const t=$('#ts');t.innerHTML=`<div class="toast"><span>${m}</span>${b?`<button>${b}</button>`:''}</div>`;if(b)t.querySelector('button').onclick=()=>{t.innerHTML='';fn()};clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',ms||6000)}
 let mes=hoy().slice(0,7),tab='ini',dt='pre',ip;
 const sum=a=>a.reduce((s,x)=>s+(+x.monto||0),0),rest=x=>x.monto-sum(x.abonos||[]),pend=a=>a.reduce((s,x)=>s+Math.max(0,rest(x)),0);
 const ing=m=>S.ing.filter(x=>x.f.startsWith(m)),gas=m=>S.gas.filter(x=>x.f.startsWith(m)),rec=a=>a.filter(x=>x.estado!=='esperado');
@@ -89,7 +91,8 @@ function vIni(){const c=calc(mes),AN=total(),ap=ahorrado(),dmn=pend(S.pre),dd=pe
  if(ve2.length)ew=`<div class="warn" onclick="tab='esp';render()">⚠️ Tienes ${ve2.length} pago(s) esperado(s) vencido(s) por ${fmt(sum(ve2))}. Toca para ver.</div>`;else if(pr.length)ew=`<div class="warn" onclick="tab='esp';render()">⏳ ${pr.length} pago(s) esperado(s) en los próximos 3 días por ${fmt(sum(pr))}.</div>`;
  const pc=`<div class="card" onclick="tab='esp';render()"><h3>⏳ Por cobrar (esperado)</h3><div class="row"><span>Total pendiente de pago</span><b>${fmt(sum(E))}</b></div>${E.slice(0,3).map(x=>`<div class="row"><span>${esc(x.quien||x.fuente)} <span class="mu">· ${fpTxt(x)}</span></span><b class="${dias(x)<0?'ko':''}">${fmt(x.monto)}</b></div>`).join('')}${E.length>3?`<div class="mu">y ${E.length-3} más…</div>`:''}${E.length?'':'<div class="mu">No tienes pagos pendientes por recibir.</div>'}</div>`;
  const bk=(Date.now()-Math.max(+ls(KL)||0,+ls(KY)||0))>7*864e5&&S.ing.concat(S.gas).length>3?'<div class="warn" onclick="respaldo()">💾 Hace más de 7 días no haces copia de seguridad. Toca para guardarla.</div>':'';
- const w=bk+S.ing.concat(S.gas,S.tra).some(x=>x.f===hoy())?'':'<div class="warn">📝 Hoy aún no has anotado nada.</div>';
+ const nols=LSOK?'':'<div class="warn" style="background:#b91c1c;color:#fff">🚫 Este navegador NO deja guardar datos, así que lo que anotes se pierde al cerrar. Causas: modo privado/incógnito o abrir el enlace dentro de WhatsApp/Instagram. Ábrelo en Chrome (Android) o Safari (iPhone) normal e instálala.</div>';
+ const w=nols+bk+S.ing.concat(S.gas,S.tra).some(x=>x.f===hoy())?'':'<div class="warn">📝 Hoy aún no has anotado nada.</div>';
  const ini=Object.keys(S.ini).length?'':'<div class="warn">Toca cada cuenta y escribe cuánto tienes hoy de verdad, para que los saldos queden cuadrados.</div>';
  return w+ew+`<div class="two" style="margin-bottom:12px"><button class="btn" onclick="form('ing')">+ Ingreso</button><button class="btn" onclick="form('gas')">+ Gasto</button></div>
  <div class="card hero"><div class="mu">💰 Ahorro neto (tu plata real)</div><div class="big">${fmt(AN)}</div><div class="chips"><div>Disponible<b>${fmt(AN-ap)}</b></div><div>Apartado en ahorros<b>${fmt(ap)}</b></div></div></div>
@@ -136,9 +139,10 @@ function vAhr(){const y=mes.slice(0,4),tot=ahorrado(),bs=S.L.bolsillos;
  <div class="card"><h3>🧾 En qué gastaste en ${MES[mes.slice(5)-1]}</h3>${e.map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${v/mx*100}%;background:var(--ko)"></i></div><b>${fmt(v)}</b></div>`).join('')||'<div class="mu">Sin gastos este mes.</div>'}</div>`}
 function vAju(){const L=S.L,ta=(n,t,v)=>`<label>${t}</label><textarea id="${n}" rows="4">${esc(v.join('\n'))}</textarea>`;
  return`<div class="card"><h3>Listas</h3><div class="mu">Una por línea. Si cambias un nombre, los registros viejos conservan el anterior.</div>${ta('lf','Gastos fijos (Nombre:monto aprox., ej. Arriendo:800000)',L.fijos.map(n=>n+(L.fm[n]?':'+L.fm[n]:'')))}${ta('lk','Categorías de gastos inesperados',L.cats)}${ta('lc','Cuentas',L.cuentas)}${ta('ls','Fuentes de ingreso',L.fuentes)}${ta('lb','Bolsillos de ahorro (Nombre:meta, ej. Viaje:2000000)',L.bolsillos.map(b=>b.n+(b.m?':'+b.m:'')))}<button class="btn" onclick="gl()">Guardar listas</button></div>
- <div class="card"><h3>💾 Copia de seguridad</h3><div class="mu">Tus datos viven solo en este teléfono. Última copia: ${lastBk()}</div><button class="btn" onclick="respaldo()">Enviar copia (WhatsApp, Drive…)</button><button class="btn s" onclick="exJ()">Descargar copia (.json)</button><button class="btn s" onclick="exC()">Exportar a Excel (.csv)</button><label>Restaurar desde una copia (.json; sirve también la de la versión anterior)</label><input type="file" accept=".json" onchange="imJ(this)"></div>
+ <div class="card"><h3>💾 Copia de seguridad</h3><div class="mu">Almacenamiento del teléfono: <b class="${LSOK?'ok':'ko'}">${LSOK?'funciona ✓':'NO disponible ✗'}</b></div><div class="mu">Tus datos viven solo en este teléfono. Última copia: ${lastBk()}</div><button class="btn" onclick="respaldo()">Enviar copia (WhatsApp, Drive…)</button><button class="btn s" onclick="exJ()">Descargar copia (.json)</button><button class="btn s" onclick="exC()">Exportar a Excel (.csv)</button><label>Restaurar desde una copia (.json; sirve también la de la versión anterior)</label><input type="file" accept=".json" onchange="imJ(this)"></div>
  <div class="card"><h3>🕘 Copias automáticas (últimos días)</h3>${JSON.parse(ls(KB)||'[]').slice().reverse().map((x,i,a)=>`<div class="row"><span>${dmy(x.d)}</span><button class="btn s sm" onclick="rest7(${a.length-1-i})">Restaurar</button></div>`).join('')||'<div class="mu">Se crea una sola vez al día, la primera vez que guardas algo.</div>'}</div>
  <div class="card"><h3>☁️ Respaldo en la nube (opcional, solo tuyo)</h3>${cloud()?`<div class="mu">Activo. Sube tu copia sola cada vez que guardas. Última: ${lastSync()}. Nunca baja ni cambia nada por su cuenta.</div><button class="btn" onclick="subir()">Subir copia ahora</button><button class="btn s" onclick="bajarNube()">Restaurar desde la nube</button><button class="btn s" onclick="desconectar()">Desconectar</button>`:`<div class="mu">Guarda una copia privada en TU cuenta gratis de GitHub. Cada persona usa la suya: no se mezcla nada con nadie.</div><button class="btn" onclick="activarNube()">Activar mi respaldo</button>`}</div>
+ <div class="card"><h3>🔧 Diagnóstico</h3><div class="mu">Versión de la app: <b>${APP_V}</b><br>Guardado en el teléfono: ${testLS()?'✅ funciona':'❌ NO funciona'}<br>Registros guardados: ${KS.reduce((n,k)=>n+S[k].length,0)}<br>Modo: ${matchMedia('(display-mode: standalone)').matches?'app instalada':'navegador'}</div><button class="btn s" onclick="testGuardar()">Probar si el teléfono guarda</button></div>
  <div class="card"><h3>Instalar en el teléfono</h3>${ip?'<button class="btn" onclick="ip.prompt()">Instalar app</button>':'<div class="mu">Android (Chrome): menú ⋮ → Instalar app.<br>iPhone (Safari): Compartir → Agregar a pantalla de inicio.</div>'}</div>`}
 const lastBk=()=>{const t=+ls(KL);return t?Math.floor((Date.now()-t)/864e5)+' día(s) atrás':'nunca'};
 function rest7(i){const b=JSON.parse(ls(KB)||'[]');if(b[i]&&confirm('Volver a los datos del '+dmy(b[i].d)+'? Lo de hoy se reemplaza.')){S=norm(JSON.parse(b[i].data));save();render()}}
@@ -156,6 +160,8 @@ async function bajarNube(){try{const g=await gh('/gists/'+cloud().g),f=g.files[F
  if(confirm('Esto reemplaza lo que hay en este teléfono por la copia de la nube. ¿Continuar?')){S=norm(d);save();render()}}catch(e){alert('No se pudo restaurar: '+e.message)}}
 const desconectar=()=>{if(confirm('¿Desconectar la nube? Tus datos de este teléfono no se tocan.')){lsDel(KC);render()}};
 const lastSync=()=>{const t=+ls(KY);return t?new Date(t).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'nunca'};
+const testLS=()=>{try{localStorage.setItem('__t','1');const o=localStorage.getItem('__t')==='1';localStorage.removeItem('__t');return o}catch(e){return false}};
+async function testGuardar(){const ok=testLS();let e='';try{const q=await navigator.storage.estimate();e=' Usado: '+Math.round(q.usage/1024)+' KB de '+Math.round(q.quota/1048576)+' MB.'}catch(x){}toast(ok?'✅ Este teléfono SÍ guarda datos.'+e:'❌ Aquí NO se puede guardar (modo privado, navegador de WhatsApp/Instagram o sin espacio). Abre la app en Chrome o Safari.',0,0,10000)}
 function gl(){const g=i=>$(i).value.split('\n').map(s=>s.trim()).filter(Boolean);const fm={},fj=g('#lf').map(t=>{const[n,m]=t.split(':'),v=+String(m||'').replace(/\D/g,'')||0;if(v)fm[n.trim()]=v;return n.trim()});S.L={fijos:fj,fm,cats:g('#lk'),cuentas:g('#lc'),fuentes:g('#ls'),bolsillos:g('#lb').map(s=>{const[n,m]=s.split(':');return{n:n.trim(),m:+String(m||'').replace(/\D/g,'')||0}})};const pedidas=S.L.cuentas.slice();S=norm(S);const extra=S.L.cuentas.filter(c=>!pedidas.includes(c));save();alert(extra.length?'Listas guardadas. Estas cuentas se quedan porque tienen movimientos (si quieres quitarlas, primero elimina o cambia esos movimientos): '+extra.join(', '):'Listas guardadas');render()}
 /* ---- formularios ---- */
 const FD={ing:{n:'ingreso',F:[['f','Fecha (si es esperado: fecha del trabajo)','date'],['fuente','Fuente','sel','fuentes'],['estado','Estado','sel',['obtenido','esperado']],['quien','¿Quién te debe pagar? (cliente / patrón)','txt','','estado=esperado'],['fp','¿Para cuándo te pagan?','date','','estado=esperado'],['cuenta','Cuenta donde entra','sel','cuentas'],['monto','Monto','num'],['nota','Notas','txt']]},
@@ -172,21 +178,21 @@ function form(k,id,pre){const D=FD[k],x=S[k].find(r=>r.id===id)||{f:mes===hoy().
  const abh=id&&(k==='deu'||k==='pre')?`<div class="card" style="margin-top:14px"><h3>Pagos / abonos</h3><div class="mu">Falta: ${fmt(rest(x))}</div>${ab.map(b=>`<div class="row"><span>${dm(b.f)} · ${esc(b.cuenta||x.cuenta)}</span><span><b>${fmt(b.monto)}</b> <button type="button" class="btn s sm" onclick="delAb('${k}','${id}','${b.id}')">✕</button></span></div>`).join('')}
  <label>Nuevo pago (vacío = pagar todo lo que falta)</label><div class="two"><input id="abm" type="number" inputmode="numeric" placeholder="Monto"><input id="abf" type="date" value="${hoy()}"></div><label>Cuenta</label><select id="abc">${opt(S.L.cuentas,x.cuenta)}</select><button type="button" class="btn s" onclick="addAb('${k}','${id}')">Agregar pago</button></div>`:'';
  $('#md').innerHTML=`<div class="modal"><form id="f"><b>${id?'Editar':'Nuevo'} ${D.n}</b>${D.F.map(fh).join('')}<button class="btn">Guardar</button><button type="button" class="btn s" id="cx">Cancelar</button>${id?'<button type="button" class="btn d" id="dl">Eliminar</button>':''}${abh}</form></div>`;
- const f=$('#f'),sy=()=>{f.querySelectorAll('[data-if]').forEach(e=>{const[n,v]=e.dataset.if.split('=');e.hidden=f.elements[n].value!==v});const fp=f.elements.fp;if(fp)fp.required=!fp.closest('[data-if]').hidden};f.onchange=sy;sy();
+ const f=$('#f'),sy=()=>{f.querySelectorAll('[data-if]').forEach(e=>{const[n,v]=e.dataset.if.split('=');e.hidden=f.elements[n].value!==v;e.querySelectorAll('input,select,textarea').forEach(i=>i.disabled=e.hidden)});const fp=f.elements.fp;if(fp)fp.required=!fp.closest('[data-if]').hidden};f.onchange=sy;sy();
  if(id&&k==='ing'&&x.estado==='esperado'){$('#cx').insertAdjacentHTML('beforebegin','<button type="button" class="btn g" id="rc">✓ Ya me pagaron</button>');$('#rc').onclick=()=>recibir(id)}
  $('#cx').onclick=close;
  if(id)$('#dl').onclick=()=>{const r=S[k].find(q=>q.id===id);S[k]=S[k].filter(q=>q.id!==id);save();close();render();toast('Eliminado','Deshacer',()=>{S[k].push(r);save();render()})};
- f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.monto=+d.monto;if(!(d.monto>0))return alert('Escribe un monto mayor a 0');
+ f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.monto=+d.monto;if(!(d.monto>0))return alert('Escribe un monto mayor a 0');let W='';
   if(k==='deu'||k==='pre'){d.mov=!!d.mov;d.abonos=ab}
   if(k==='tra'&&d.de===d.a)return alert('Elige cuentas distintas');
   if(k==='ahr'){const ah=(c,bo)=>S.ahr.filter(x=>x.id!==id&&(!c||x.cuenta===c)&&(!bo||x.bolsillo===bo)).reduce((t,x)=>t+(x.tipo==='retiro'?-1:1)*x.monto,0);
    if(d.tipo==='retiro'){if(d.monto>ah(null,d.bolsillo))return alert('En "'+d.bolsillo+'" solo hay '+fmt(ah(null,d.bolsillo))+' ahorrado.');if(d.monto>ah(d.cuenta))return alert('En '+d.cuenta+' solo hay '+fmt(ah(d.cuenta))+' apartado.')}
-   else if(d.monto>saldo(d.cuenta)-ah(d.cuenta)&&!confirm('Esa cuenta solo tiene '+fmt(saldo(d.cuenta)-ah(d.cuenta))+' disponible. ¿Apartar igual?'))return}
+   else if(d.monto>saldo(d.cuenta)-ah(d.cuenta))W='Ojo: '+d.cuenta+' no tiene tanto disponible para apartar.'}
   if((k==='deu'||k==='pre')&&d.monto<sum(ab))return alert('El monto no puede ser menor a lo ya abonado ('+fmt(sum(ab))+').');
-  {const src=k==='tra'?d.de:d.cuenta;if(!id&&(k==='gas'||k==='tra'||(k==='pre'&&d.mov))&&d.monto>disp(src)&&!confirm('En '+src+' solo hay '+fmt(disp(src))+' disponible (sin contar lo apartado en ahorros). ¿Registrar igual?'))return}
+  {const src=k==='tra'?d.de:d.cuenta;if(!id&&(k==='gas'||k==='tra'||(k==='pre'&&d.mov))&&d.monto>disp(src))W='Ojo: '+src+' quedó en negativo. ¿Falta anotar cuánto tenías al inicio? Toca la cuenta en Inicio y escribe lo que tienes de verdad.'}
   
-  d.id=id||uid();S[k]=S[k].filter(r=>r.id!==id).concat(d);save();close();mes=d.f.slice(0,7);render()}}
-function addAb(k,id){const x=S[k].find(r=>r.id===id),m=+$('#abm').value||rest(x);if(m<=0)return;if(m>rest(x))return alert('Solo faltan '+fmt(rest(x))+'.');{const cu=$('#abc').value;if(k==='deu'&&m>disp(cu)&&!confirm('En '+cu+' solo hay '+fmt(disp(cu))+' disponible. ¿Registrar el pago igual?'))return}x.abonos=(x.abonos||[]).concat({id:uid(),f:$('#abf').value||hoy(),monto:m,cuenta:$('#abc').value});save();render();form(k,id)}
+  d.id=id||uid();S[k]=S[k].filter(r=>r.id!==id).concat(d);const ok=save();close();mes=d.f.slice(0,7);render();toast(ok?(W||'✅ Guardado'):'❌ NO se pudo guardar en este teléfono. Si abriste la app desde WhatsApp o Instagram, ábrela en Chrome o Safari. Mira Ajustes → Diagnóstico.',0,0,ok?6000:14000)}}
+function addAb(k,id){const x=S[k].find(r=>r.id===id),m=+$('#abm').value||rest(x);if(m<=0)return;if(m>rest(x))return alert('Solo faltan '+fmt(rest(x))+'.');let W2='';{const cu=$('#abc').value;if(k==='deu'&&m>disp(cu))W2='Ojo: '+cu+' quedó en negativo. Revisa el saldo de esa cuenta en Inicio.'}x.abonos=(x.abonos||[]).concat({id:uid(),f:$('#abf').value||hoy(),monto:m,cuenta:$('#abc').value});save();render();form(k,id);if(W2)toast(W2)}
 function delAb(k,id,b){const x=S[k].find(r=>r.id===id);x.abonos=x.abonos.filter(r=>r.id!==b);save();render();form(k,id)}
 /* ---- copias ---- */
 function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
@@ -202,5 +208,6 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(tab==='aju
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
+
 
 
